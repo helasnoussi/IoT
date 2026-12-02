@@ -66,7 +66,18 @@ else
   git -C "$tmp" add .
   git -C "$tmp" -c user.name=root -c user.email=root@localhost commit -q -m "wil-playground v1"
   # GitLab creates the project on the first push ("push to create").
-  git -C "$tmp" push -q "$AUTH_URL" main
+  # Right after startup some internal services may still answer 50x: retry.
+  for attempt in $(seq 1 20); do
+    if git -C "$tmp" push -q "$AUTH_URL" main; then
+      break
+    fi
+    if [ "$attempt" -eq 20 ]; then
+      echo "Push to GitLab still failing, see: kubectl -n gitlab logs deploy/gitlab --tail=50" >&2
+      exit 1
+    fi
+    echo "GitLab not fully ready yet, retrying in 15s ($attempt/20)..."
+    sleep 15
+  done
   rm -rf "$tmp"
 fi
 
