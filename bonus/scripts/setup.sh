@@ -56,8 +56,10 @@ until curl -fs "$GITLAB_URL/users/sign_in" >/dev/null; do sleep 5; done
 
 echo "==> App repo on GitLab ($GITLAB_URL/${REPO_PATH%.git})"
 AUTH_URL="http://root:${PASSWORD}@localhost:8181/$REPO_PATH"
-if git ls-remote "$AUTH_URL" >/dev/null 2>&1; then
-  echo "Repo already exists, keeping its current content."
+# --exit-code: succeeds only if the repo exists AND already has a main branch
+# (a failed first push can leave an empty project behind).
+if git ls-remote --exit-code "$AUTH_URL" main >/dev/null 2>&1; then
+  echo "Repo already has a main branch, keeping its current content."
 else
   tmp="$(mktemp -d)"
   mkdir "$tmp/manifests"
